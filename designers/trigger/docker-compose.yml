@@ -29,7 +29,7 @@ services:
       - webapp
       - supervisor
     volumes:
-      - ${AD_DATA_ROOT}/shared:/home/node/shared
+      - ad_trigger_shared:/home/node/shared
     # Only needed for bootstrap
     user: root
     # Only needed for bootstrap
@@ -101,7 +101,7 @@ services:
     restart: ${RESTART_POLICY:-unless-stopped}
     logging: *logging-config
     volumes:
-      - ${AD_DATA_ROOT}/postgres:/var/lib/postgresql/data
+      - ad_trigger_postgres:/var/lib/postgresql/data
     networks:
       - webapp
     command:
@@ -123,7 +123,7 @@ services:
     restart: ${RESTART_POLICY:-unless-stopped}
     logging: *logging-config
     volumes:
-      - ${AD_DATA_ROOT}/redis:/data
+      - ad_trigger_redis:/data
     networks:
       - webapp
     healthcheck:
@@ -167,7 +167,7 @@ services:
     volumes:
       # The same volume works across upgrades from the previous Bitnami-based
       # setup: data-paths.xml keeps the on-disk layout compatible.
-      - ${AD_DATA_ROOT}/clickhouse:/var/lib/clickhouse
+      - ad_trigger_clickhouse:/var/lib/clickhouse
       - ./clickhouse/data-paths.xml:/etc/clickhouse-server/config.d/data-paths.xml:ro
       - ./clickhouse/override.xml:/etc/clickhouse-server/config.d/override.xml:ro
       - ./clickhouse/users-override.xml:/etc/clickhouse-server/users.d/override.xml:ro
@@ -221,7 +221,7 @@ services:
     networks:
       - webapp
     volumes:
-      - ${AD_DATA_ROOT}/minio:/bitnami/minio/data
+      - ad_trigger_minio:/bitnami/minio/data
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-${OBJECT_STORE_ACCESS_KEY_ID:-admin}}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-${OBJECT_STORE_SECRET_ACCESS_KEY:?Set OBJECT_STORE_SECRET_ACCESS_KEY in .env - run ./generate-secrets.sh}}
@@ -239,3 +239,18 @@ networks:
     name: supervisor
   webapp:
     name: webapp
+
+# State lives in named volumes (the OWC external disk that backed ${AD_DATA_ROOT} is offline).
+# The clickhouse config files and the registry htpasswd stay host binds: they are read-only
+# config, they live next to this compose file, and they are small.
+volumes:
+  ad_trigger_shared:
+    name: ad-trigger-shared
+  ad_trigger_postgres:
+    name: ad-trigger-postgres
+  ad_trigger_redis:
+    name: ad-trigger-redis
+  ad_trigger_clickhouse:
+    name: ad-trigger-clickhouse
+  ad_trigger_minio:
+    name: ad-trigger-minio

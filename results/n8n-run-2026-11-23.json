@@ -1,0 +1,14 @@
+{
+ "endpoint": "POST http://$RIG_HOST:5680/webhook/hello-agent -> workflow FpHT8xuML7zgGfdq (Hello Agent RIG proof)",
+ "webhook_response": {
+  "message": "Workflow was started"
+ },
+ "execution_id": "4",
+ "execution_status": "success",
+ "execution_data": {
+  "lastNodeExecuted": "Router Call",
+  "model_reply": "HELLO-AGENT-N8N-OK"
+ },
+ "model": "long-context-local via LiteLLM router http://$RIG_HOST:4000/v1",
+ "utc": "2026-11-23T01:59:28Z"
+}

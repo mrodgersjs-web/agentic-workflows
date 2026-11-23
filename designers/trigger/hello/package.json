@@ -1,0 +1,13 @@
+{
+  "name": "rig-hello-trigger",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "trigger.dev dev"
+  },
+  "dependencies": {
+    "@trigger.dev/sdk": "4.6.3",
+    "trigger.dev": "4.6.3"
+  }
+}

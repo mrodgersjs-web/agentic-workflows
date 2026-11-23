@@ -2,8 +2,9 @@
 """Agentic designers MCP shim (Aside). One file, six servers via AD_TOOL env.
 
 Stdio JSON-RPC 2.0, newline framing (same contract the Aside jarvis-mcp uses).
-Reads the per-tool API key from the macOS keychain at startup; talks plain HTTP
-to the self-hosted designers over the tailnet. No third-party deps.
+Resolves the per-tool API key from the environment, then a secrets file, then
+the macOS keychain; talks plain HTTP to the self-hosted designers over the
+tailnet. No third-party deps.
 """
 import json
 import os
@@ -11,32 +12,88 @@ import subprocess
 import sys
 import urllib.request
 
+# The fleet host is always supplied by the caller; no host is baked in here.
+RIG_HOST = os.environ.get("RIG_HOST", "127.0.0.1")
 BASE_DEFAULTS = {
-    "n8n": "http://$RIG_HOST:5678",
-    "flowise": "http://$RIG_HOST:3112",
-    "dify": "http://$RIG_HOST:8088",
-    "trigger": "http://$RIG_HOST:8030",
-    "langgraph": "http://$RIG_HOST:2100",
-    "crewai": "http://$RIG_HOST:8321",
+    "n8n": "http://%s:5680" % RIG_HOST,
+    "flowise": "http://%s:3112" % RIG_HOST,
+    "dify": "http://%s:8088" % RIG_HOST,
+    "trigger": "http://%s:8030" % RIG_HOST,
+    "langgraph": "http://%s:2100" % RIG_HOST,
+    "crewai": "http://%s:8321" % RIG_HOST,
 }
-TRIGGER_PROJECT = os.environ.get("AD_TRIGGER_PROJECT", "proj_wqecphayzmxfytidabmr")
-FLOWISE_FLOW = os.environ.get("AD_FLOWISE_FLOW", "df3fe622-faab-42df-8c15-291973c4877e")
-N8N_WORKFLOW = os.environ.get("AD_N8N_WORKFLOW", "KEe7kKnlLThoYT90")
+# Trigger v4 self-hosted: the project ref is Project.externalRef ('rig-hello'),
+# not the cuid. The dev worker must be connected for a triggered task to run.
+TRIGGER_PROJECT = os.environ.get("AD_TRIGGER_PROJECT", "rig-hello")
+TRIGGER_TASK = os.environ.get("AD_TRIGGER_TASK", "hello-agent")
+FLOWISE_FLOW = os.environ.get("AD_FLOWISE_FLOW", "883273a0-9cb7-4b7a-a021-d2f9bd521ba0")
+N8N_WORKFLOW = os.environ.get("AD_N8N_WORKFLOW", "FpHT8xuML7zgGfdq")
 N8N_WEBHOOK = os.environ.get("AD_N8N_WEBHOOK", "hello-agent")
 TOOL = os.environ.get("AD_TOOL", "")
 
 
+# Secret sources, in order: env var, secrets file, macOS keychain.
+# Env/file win because the keychain item can be stale (rotated key, 401).
+SECRET_ENV = {
+    "com.rig.env.N8N_API_KEY": "AD_N8N_API_KEY",
+    "com.rig.env.FLOWISE_API_KEY": "AD_FLOWISE_API_KEY",
+    "com.rig.env.TRIGGER_API_KEY": "AD_TRIGGER_API_KEY",
+    "com.rig.env.TRIGGER_PROJECT_KEY": "AD_TRIGGER_PROJECT_KEY",
+    "com.rig.env.DIFY_WORKFLOW_API_KEY": "AD_DIFY_WORKFLOW_API_KEY",
+    "com.rig.env.DIFY_CHAT_API_KEY": "AD_DIFY_CHAT_API_KEY",
+}
+SECRET_FILE = os.path.expanduser(
+    os.environ.get("AD_SECRET_FILE", "~/.config/agentic-designers/secrets.env"))
+
+
+def secret_file_value(service):
+    if not os.path.exists(SECRET_FILE):
+        return None
+    try:
+        with open(SECRET_FILE) as fh:
+            for line in fh:
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, v = line.split("=", 1)
+                if k.strip() == service:
+                    return v.strip().strip('"').strip("'")
+    except OSError:
+        return None
+    return None
+
+
 def keychain(service):
+    env_name = SECRET_ENV.get(service)
+    if env_name:
+        v = os.environ.get(env_name)
+        if v:
+            return v.strip()
+    v = secret_file_value(service)
+    if v:
+        return v
     out = subprocess.run(
         ["security", "find-generic-password", "-s", service, "-w"],
         capture_output=True, text=True)
     if out.returncode != 0:
-        raise RuntimeError("keychain miss: %s" % service)
+        raise RuntimeError("secret miss: %s (env %s, file %s, keychain)" %
+                           (service, env_name or "-", SECRET_FILE))
     return out.stdout.strip()
 
 
+def keychain_any(services):
+    """First secret that resolves, in order."""
+    for svc in services:
+        try:
+            return keychain(svc)
+        except RuntimeError:
+            continue
+    raise RuntimeError("secret miss: %s" % ", ".join(services))
+
+
 def base_url(tool):
-    return os.environ.get("AD_BASE", BASE_DEFAULTS[tool])
+    per_tool = os.environ.get("AD_%s_BASE" % tool.upper())
+    return per_tool or os.environ.get("AD_BASE", BASE_DEFAULTS[tool])
 
 
 def http(method, url, headers=None, body=None, timeout=120):
@@ -61,7 +118,9 @@ def auth_headers():
     if TOOL == "dify":
         return {}  # per-call keys
     if TOOL == "trigger":
-        return {"Authorization": "Bearer " + keychain("com.rig.env.TRIGGER_PROJECT_KEY")}
+        # v4 environment API key (RuntimeEnvironment.apiKey, 'tr_api_...').
+        return {"Authorization": "Bearer " + keychain_any(
+            ["com.rig.env.TRIGGER_API_KEY", "com.rig.env.TRIGGER_PROJECT_KEY"])}
     return {}
 
 
@@ -130,10 +189,15 @@ def call_tool(args):
         op = args.get("op", "status")
         if op == "status":
             s, r = http("GET", b + "/api/v1/projects/" + TRIGGER_PROJECT + "/dev", a)
-            return "trigger project %s dev-session %s" % (s, json.dumps(r)[:200])
+            if isinstance(r, dict):
+                # The dev-environment payload carries the environment API key;
+                # never echo a secret back into an agent transcript.
+                r = {k: v for k, v in r.items()
+                     if k.lower() not in ("apikey", "pkapikey", "secret", "token")}
+            return "trigger project %s dev-env %s" % (s, json.dumps(r)[:300])
         if op == "trigger":
-            s, r = http("POST", b + "/api/v1/tasks/" + args.get("task", "hello-agent") + "/trigger",
-                        a, {"payload": args.get("payload", {"q": "say hello"})})
+            s, r = http("POST", b + "/api/v1/tasks/" + args.get("task", TRIGGER_TASK) + "/trigger",
+                        a, {"options": {"payload": args.get("payload", {"msg": "say hello"})}})
             return json.dumps(r)[:2000]
         if op == "runs":
             s, r = http("GET", b + "/api/v1/runs?limit=%d" % int(args.get("limit", 5)), a)
@@ -145,7 +209,8 @@ def call_tool(args):
             s, r = http("GET", b + "/health", a)
             return "%s health %s %s" % (TOOL, s, json.dumps(r)[:120])
         if op == "run":
-            s, r = http("POST", b + "/run", a, {"q": args.get("q", "say hello")})
+            q = args.get("q", "say hello")
+            s, r = http("POST", b + "/run", a, {"q": q, "msg": q})
             return json.dumps(r)[:4000]
         raise ValueError("unknown op: %s" % op)
     raise ValueError("AD_TOOL not set / unknown: %r" % TOOL)

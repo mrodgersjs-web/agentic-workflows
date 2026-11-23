@@ -9,10 +9,14 @@ services:
     image: ad-langgraph-agent:local
     restart: unless-stopped
     ports:
-      - "127.0.0.1:${LG_PORT}:${LG_PORT}"
+      - "${AD_PUBLISH_IP:-127.0.0.1}:${LG_PORT}:${LG_PORT}"
     environment:
       AD_LLM_BASE: http://$RIG_HOST:4000/v1
       AD_LLM_MODEL: long-context-local
       AD_LLM_KEY: ${ROUTER_KEY}
     volumes:
-      - /Volumes/OWC-DOCKER/agentic-designers/langgraph/state:/data
+      - ad_langgraph_state:/data
+
+volumes:
+  ad_langgraph_state:
+    name: ad-langgraph-state

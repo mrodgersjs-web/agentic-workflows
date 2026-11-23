@@ -1,11 +1,11 @@
 name: ad-flowise
-# Flowise (Apache-2.0). Data: /Volumes/OWC-DOCKER/agentic-designers/flowise (sqlite + uploads)
+# Flowise (Apache-2.0). Data: named volume ad-flowise-data (sqlite + uploads).
 services:
   flowise:
     image: flowiseai/flowise:${FLOWISE_VERSION}
     restart: unless-stopped
     ports:
-      - "127.0.0.1:${FLOWISE_PORT}:${FLOWISE_PORT}"
+      - "${AD_PUBLISH_IP:-127.0.0.1}:${FLOWISE_PORT}:${FLOWISE_PORT}"
     environment:
       - PORT=${FLOWISE_PORT}
       - TZ=America/Denver
@@ -20,7 +20,11 @@ services:
       - APP_ENCRYPTION_KEY=${FLOWISE_ENC_KEY}
       - DISABLE_ANNOUNCEMENT_COMMUNICATIONS=true
     volumes:
-      - /Volumes/OWC-DOCKER/agentic-designers/flowise:/home/flowise/.flowise
+      - ad_flowise_data:/home/flowise/.flowise
     logging:
       driver: json-file
       options: {max-size: "10m", max-file: "3"}
+
+volumes:
+  ad_flowise_data:
+    name: ad-flowise-data

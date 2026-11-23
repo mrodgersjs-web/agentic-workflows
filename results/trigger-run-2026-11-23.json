@@ -1,0 +1,27 @@
+{
+ "endpoint": "POST http://$RIG_HOST:8030/api/v1/tasks/hello-agent/trigger (trigger.dev v4 self-hosted, project ref 'rig-hello', dev worker on rig256gb)",
+ "http_status": 200,
+ "response": {
+  "id": "run_cmwsp4xsq00014iogbbm45kx1",
+  "isCached": false
+ },
+ "run": {
+  "id": "cmwsp4xsq00014iogbbm45kx1",
+  "friendly_id": "run_cmwsp4xsq00014iogbbm45kx1",
+  "status": "COMPLETED_SUCCESSFULLY",
+  "output": {
+   "json": {
+    "token": "HELLO-AGENT-TRIGGER-OK",
+    "status": 200
+   }
+  },
+  "task": "hello-agent",
+  "version": "20261123.1",
+  "duration_s": 1.2,
+  "cli_log_line": "Nov 22, 20:18:46.319 -> 20261123.1 | hello-agent | run_cmwsp4xsq00014iogbbm45kx1.1 | Success (1.2s)"
+ },
+ "task_source": "designers/trigger/hello/src/index.ts -> task({id:'hello-agent'}) POST http://$RIG_HOST:4000/v1/chat/completions (model long-context-local)",
+ "model": "long-context-local via LiteLLM router http://$RIG_HOST:4000/v1",
+ "stack": "ad-trigger-* on Kiri VM (context 'kiri'): webapp, postgres, redis, electric, clickhouse, registry; local dev worker 'trigger.dev dev' on rig256gb host",
+ "utc": "2026-11-23T02:18:46Z"
+}

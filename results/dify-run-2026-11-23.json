@@ -1,0 +1,22 @@
+{
+ "endpoint": "POST http://$RIG_HOST:8088/v1/workflows/run and POST http://$RIG_HOST:8088/v1/chat-messages (dify on Kiri VM, project 'docker', api/worker/nginx up)",
+ "http_status": 200,
+ "workflow": {
+  "task_id": "f48bef94-8314-498f-bcec-e794b60f96b4",
+  "workflow_run_id": "c8926ec5-1328-4e76-9b40-60ce1a07bcc6",
+  "workflow_id": "2b81f83d-da80-48a3-a786-64818638dafd",
+  "status": "succeeded",
+  "outputs": {
+   "reply": "HELLO-AGENT-DIFY-OK"
+  }
+ },
+ "chat": {
+  "task_id": "7e7ac774-62c9-4135-9ffe-4ef1537af758",
+  "conversation_id": "fb6d8fb6-b459-4617-b80b-790810296d33",
+  "message_id": "3eaa7fa3-e990-4141-8029-178b1bc02034",
+  "answer": "HELLO-AGENT-DIFY-OK"
+ },
+ "model": "long-context-local via LiteLLM router http://$RIG_HOST:4000/v1",
+ "stack": "dify compose on Kiri VM (context 'kiri'): api, worker, nginx, postgres, redis, weaviate, sandbox, ssrf_proxy, plugin_daemon",
+ "utc": "2026-11-23T03:41:12Z"
+}

@@ -1,12 +1,14 @@
 name: ad-n8n
 # n8n self-hosted (Sustainable Use License 1.1 - internal RIG use OK; not offered as a multi-tenant SaaS)
-# Data: /Volumes/OWC-DOCKER/agentic-designers/n8n  (n8n home: sqlite + binaries + encryption key file)
+# Data: named volume ad-n8n-data (n8n home: sqlite + binaries + encryption key file).
+# Named volume, not a host bind: Kiri's guest mounts the host filesystem read-through and
+# the OWC external disk that used to back this path is offline. A volume survives engine moves.
 services:
   n8n:
     image: docker.n8n.io/n8nio/n8n:${N8N_VERSION}
     restart: unless-stopped
     ports:
-      - "127.0.0.1:${N8N_PORT}:${N8N_PORT}"
+      - "${AD_PUBLISH_IP:-127.0.0.1}:${N8N_PORT}:${N8N_PORT}"
     environment:
       - N8N_PORT=${N8N_PORT}
       - N8N_HOST=0.0.0.0
@@ -22,7 +24,11 @@ services:
       - N8N_RELEASE_NOTIFICATIONS_OFF=true
       - QUEUE_BULL_REDIS_DISABLED=true
     volumes:
-      - /Volumes/OWC-DOCKER/agentic-designers/n8n:/home/node/.n8n
+      - ad_n8n_data:/home/node/.n8n
     logging:
       driver: json-file
       options: {max-size: "10m", max-file: "3"}
+
+volumes:
+  ad_n8n_data:
+    name: ad-n8n-data

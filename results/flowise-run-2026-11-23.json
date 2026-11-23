@@ -1,0 +1,15 @@
+{
+ "endpoint": "POST http://$RIG_HOST:3112/api/v1/prediction/883273a0-9cb7-4b7a-a021-d2f9bd521ba0 (ad-flowise chatflow 'RIG hello agent proof chain')",
+ "http_status": 200,
+ "response": {
+  "text": "\n\nHELLO-AGENT-FLOWISE-OK",
+  "question": "say hello",
+  "chatId": "bffb126a-ab1e-4bc7-89e9-3d42d83bcacf",
+  "chatMessageId": "3938450d-ec96-490c-a8ab-4f6ed67d45c0",
+  "isStreamValid": false,
+  "sessionId": "bffb126a-ab1e-4bc7-89e9-3d42d83bcacf"
+ },
+ "flow_graph": "promptTemplate_0 (template='Reply with exactly HELLO-AGENT-FLOWISE-OK') -> llmChain_0 <- chatOpenAI_0 (model=long-context-local, basepath=http://$RIG_HOST:4000/v1, credential='RIG router')",
+ "model": "long-context-local via LiteLLM router http://$RIG_HOST:4000/v1",
+ "utc": "2026-11-23T02:26:58Z"
+}
