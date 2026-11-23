@@ -217,6 +217,7 @@ services:
   minio:
     image: bitnamilegacy/minio:${MINIO_IMAGE_TAG:-latest}
     restart: ${RESTART_POLICY:-unless-stopped}
+    user: root
     logging: *logging-config
     networks:
       - webapp
